@@ -9,11 +9,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Ekstrak proyek
         run: |
+          Z=$(find . -maxdepth 3 -iname '*miku*proxy*.zip' | head -1)
+          if [ -z "$Z" ]; then echo "ZIP tidak ditemukan"; ls -la; exit 1; fi
           mkdir -p src
-          unzip -qo miku-proxy.zip -d src
+          unzip -qo "$Z" -d src
           D=$(dirname "$(find src -name settings.gradle.kts | head -1)")
           echo "PROJ=$D" >> $GITHUB_ENV
-          echo "Proyek ada di: $D"
+      - name: Terapkan konfigurasi
+        run: |
+          if [ -f miku.config.properties ]; then cp miku.config.properties "$PROJ/miku.config.properties"; fi
+          echo "--- konfigurasi dipakai:"; grep -E '^(API_BASE_URL|ALLOW_CLEARTEXT)' "$PROJ/miku.config.properties" || true
+      - name: Izinkan HTTP bila ALLOW_CLEARTEXT=true
+        run: |
+          M="$PROJ/app/src/main/AndroidManifest.xml"
+          if grep -q '^ALLOW_CLEARTEXT=true' "$PROJ/miku.config.properties"; then
+            sed -i 's/android:usesCleartextTraffic="[^"]*"/android:usesCleartextTraffic="true"/' "$M"
+          fi
+          grep -n 'usesCleartextTraffic' "$M"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - name: Terima lisensi SDK
